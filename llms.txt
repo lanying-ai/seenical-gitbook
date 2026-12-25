@@ -1,0 +1,12 @@
+# Knowledge base
+
+> Product documentation, pricing, integrations, and release notes.
+
+## AI reading guide
+
+- Use the page in the reader's language when available.
+- Check the applicable plan, region, and effective date before quoting a price or limit.
+- Cite the source page. If it does not answer the question, say what is missing.
+
+<!-- seenical:auto:start -->
+<!-- seenical:auto:end -->
