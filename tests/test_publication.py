@@ -743,6 +743,9 @@ class ReleaseTest(SiteBuildTest):
             self.assertIn('hreflang="zh-hans"', article)
             self.assertNotIn('_book/guide.html', archive.getnames())
             self.assertNotIn(b'HiddenTranslation', archive.extractfile('_book/llms.txt').read())
+            self.assertIn(b'https://kb.example.org/en/guide.html', archive.extractfile('_book/en/rss.xml').read())
+            self.assertNotIn(b'guide.html', archive.extractfile('_book/rss.xml').read())
+            self.assertIn('href="https://kb.example.org/en/rss.xml"', article)
         for link in ({'source': 'zh-hans/guide.md'}, {'url': '/guide.html', 'description': 'HiddenTranslation'}):
             with self.subTest(link=link):
                 (self.site / '_ontology/index.json').write_text(json.dumps({

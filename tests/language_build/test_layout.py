@@ -5,6 +5,7 @@ import tarfile
 import tempfile
 import sys
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
@@ -14,6 +15,39 @@ from language_layout import HtmlLinks, finalize, publish_build, rewrite_url
 
 
 class LanguageLayoutTest(unittest.TestCase):
+    def test_feeds_only_use_published_articles_in_their_language(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            native = root / 'native'
+            layout = {'legacy_root_language': 'zh-hans', 'languages': {'en': {}, 'zh-hans': {}}}
+            articles = {}
+            for code in layout['languages']:
+                (root / code).mkdir()
+                (native / code).mkdir(parents=True)
+                for stem in ('README', 'guide', 'private'):
+                    src = f'{code}/{stem}.md'
+                    (root / src).write_text(stem)
+                    articles[src] = {'title': f'{code} & {stem}', 'description': 'A < B'}
+                    if stem != 'private':
+                        (native / code / ('index.html' if stem == 'README' else stem + '.html')).write_text(
+                            f'<head></head><header class="kb-header" data-kb-source="{stem}.md"></header>')
+            (native / PAGE_ROUTES_FILE).write_text(json.dumps({'articles': articles}))
+            base = 'https://kb.example.org/docs/'
+            output = root / 'out'
+            finalize(native, output, 'zh-hans', base, layout=layout, project=root)
+            for prefix, lang in [('', 'zh-hans'), ('en/', 'en')]:
+                feed = ET.parse(output / (prefix + 'rss.xml'))
+                self.assertEqual(feed.findtext('channel/language'), lang)
+                self.assertEqual(len(feed.findall('channel/item')), 1)
+                item = feed.find('channel/item')
+                self.assertEqual(item.findtext('title'), lang + ' & guide')
+                self.assertEqual(item.findtext('guid'), base + prefix + 'guide.html')
+                self.assertIn('GMT', item.findtext('pubDate'))
+                self.assertIn(base + prefix + 'rss.xml', (output / (prefix + 'guide.html')).read_text())
+            (native / 'en/rss.xml').write_text('custom')
+            finalize(native, root / 'custom', 'zh-hans', base, layout=layout, project=root)
+            self.assertEqual((root / 'custom/en/rss.xml').read_text(), 'custom')
+
     def test_homepage_lookup_uses_the_rendered_case_alias(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
