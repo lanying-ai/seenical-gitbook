@@ -12,9 +12,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
 from build_languages import prepare_sources
 from catalog import PAGE_ROUTES_FILE, STATIC_PAGES
 from language_layout import HtmlLinks, finalize, publish_build, rewrite_url
+from machine_index import publish_machine_files
 
 
 class LanguageLayoutTest(unittest.TestCase):
+    def test_recent_feed_limit_is_per_language_and_does_not_limit_sitemap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            pages = {f'{lang}/{i:03}.html': Path(f'{lang}/{i:03}.md')
+                     for lang in ('en', 'zh-hans') for i in range(501)}
+            articles = {path.as_posix(): {'title': path.stem} for path in pages.values()}
+            feeds = {'en': 'en/rss.xml', 'zh-hans': 'rss.xml'}
+            with patch('machine_index.updated_at', return_value='2026-01-01T00:00:00+00:00'):
+                publish_machine_files(root, root, 'https://kb.example.org', pages, articles, feeds=feeds)
+            for path in feeds.values():
+                titles = ET.parse(root / path).findall('channel/item/title')
+                self.assertEqual([item.text for item in titles], [str(i) for i in range(500, 400, -1)])
+            self.assertEqual(len(ET.parse(root / 'sitemap.xml').findall('{*}url')), len(pages))
+
     def test_feeds_only_use_published_articles_in_their_language(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
